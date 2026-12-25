@@ -12,60 +12,6 @@ $stmt = $pdo->query(
 $tags = $stmt->fetchAll();
 
 
-$message = '';
-if (isset($_POST['enregistrer'])) {
-    $nom = trim($_POST['nom']);
-    $id  = $_POST['id_visee'] ?? '';
-    if (!empty($nom)) {
-        try {
-
-            if ($id !== '') {
-                $stmt = $pdo->prepare('UPDATE tags SET nom = :nom WHERE id = :id');
-                $stmt->execute([':nom' => $nom, ':id' => $id]);
-            }
-
-            if ($id == '') {
-                $sql = 'INSERT INTO tags (nom) VALUES (:nom)';
-                $stmt = $pdo->prepare($sql);
-                $stmt->execute([':nom' => $nom]);
-                $message = "Tag ajouté avec succès !";
-            }
-
-            header('Location: tagsback.php');
-            
-        } catch (PDOException $e) {
-            $message = "Erreur lors de l'ajout : " . $e->getMessage();
-        }
-        
-    }  else {
-        $message = "Veuillez remplir tous les champs.";
-    }
-
-};
-
-
-
-
-if (isset($_GET['delete_id'])) {
-    $id = $_GET['delete_id'];
-    $sql1 = 'DELETE FROM tags WHERE id = :id';
-    $stmt1 = $pdo->prepare($sql1);
-    $stmt1->execute(['id' => $id]);
-    header('Location: tagsback.php');
-    exit;
-}
-    
-
-
-
-
-if (isset($_GET['modifie_id'])) {
-    $id = $_GET['modifie_id'];
-    $sql2 = 'SELECT nom, id FROM tags WHERE id = :id';
-    $stmt2 = $pdo->prepare($sql2);
-    $stmt2->execute([':id' => $id]);
-    $tag_nom = $stmt2->fetch(PDO::FETCH_ASSOC);
-}
 
 
 

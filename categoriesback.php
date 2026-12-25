@@ -17,54 +17,6 @@ $categories = $stmt->fetchAll();
 
 
 
-$message = '';
-if (isset($_POST['enregistrer'])) {
-    $nom = trim($_POST['nom']);
-    $description = trim($_POST['description']);
-    $id  = $_POST['id_visee'] ?? '';
-    if (!empty($nom) && !empty($description)) {
-        try {
-
-            if ($id !== '') {
-                $stmt = $pdo->prepare('UPDATE categories SET nom = :nom, description = :description WHERE id = :id');
-                $stmt->execute([':nom' => $nom, ':description' => $description, ':id' => $id]);
-            }
-
-            if ($id == '') {
-                $sql = 'INSERT INTO categories (nom, description) VALUES (:nom, :description)';
-                $stmt = $pdo->prepare($sql);
-                $stmt->execute([':nom' => $nom, ':description' => $description]);
-                $message = "Categorie ajouté avec succès !";
-            }
-            header('Location: categoriesback.php');
-        } catch (PDOException $e) {
-            $message = "Erreur lors de l'ajout : " . $e->getMessage();
-        }
-    } else {
-        $message = "Veuillez remplir tous les champs.";
-    }
-}
-
-
-if (isset($_GET['delete_id'])) {
-    $id = $_GET['delete_id'];
-    $sql1 = 'DELETE FROM categories WHERE id = :id';
-    $stmt1 = $pdo->prepare($sql1);
-    $stmt1->execute(['id' => $id]);
-    header('Location: categoriesback.php');
-    exit;
-}
-
-
-
-
-if (isset($_GET['modifie_id'])) {
-    $id = $_GET['modifie_id'];
-    $sql2 = 'SELECT nom, description, id FROM categories WHERE id = :id';
-    $stmt2 = $pdo->prepare($sql2);
-    $stmt2->execute([':id' => $id]);
-    $categorie_modif = $stmt2->fetch(PDO::FETCH_ASSOC);
-}
 
 
 
