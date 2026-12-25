@@ -3,6 +3,7 @@ require_once __DIR__ . '/database.php';
 
 $stmt = $pdo->query(
     'SELECT 
+    p.id,
     p.nom AS produit,
     p.prix,
     p.image,
@@ -39,22 +40,45 @@ if (isset($_POST['confirmer'])) {
     $image = trim($_POST['image']);
     $categorie_id = $_POST['categorie_id'] ?? '';
     $tag = trim($_POST['tag']);
+    $id  = $_POST['id_visee'] ?? '';
 
     if (!empty($nom) && !empty($description) && !empty($quantite) && !empty($prix) && !empty($image) && !empty($categorie_id)) {
         try {
-            $sql = 'INSERT INTO produits (nom, description, quantite, prix, image, categorie_id)
-            VALUES (:nom, :description, :quantite, :prix, :image, :categorie_id)';
 
-            $stmt = $pdo->prepare($sql);
 
-            $stmt->execute([':nom' => $nom, ':description' => $description, ':quantite' => $quantite, ':prix' => $prix, ':image' => $image, ':categorie_id' => $categorie_id]);
+            if ($id !== '') {
+                $stmt = $pdo->prepare('UPDATE produits SET nom = :nom, description = :description, quantite = :quantite, prix = :prix, image = :image, categorie_id = :categorie_id WHERE id = :id');
+                $stmt->execute([
+                    ':nom' => $nom,
+                    ':description' => $description,
+                    ':quantite' => $quantite,
+                    ':prix' => $prix,
+                    ':image' => $image,
+                    ':categorie_id' => $categorie_id,
+                    ':id' => $id
+                ]);
+            }
 
-            $recId = $pdo->lastInsertId();
-            $sqlAssocie = 'INSERT INTO associe (produit_id, tag_id) VALUES (:recId, :tag)';
-            $stmtAssocie = $pdo->prepare($sqlAssocie);
-            $stmtAssocie->execute([':recId' => $recId, ':tag' => $tag]);
 
-            $message = "Produit ajouté avec succès !";
+            
+
+            if ($id == '') {
+                $sql = 'INSERT INTO produits (nom, description, quantite, prix, image, categorie_id)
+                VALUES (:nom, :description, :quantite, :prix, :image, :categorie_id)';
+
+                $stmt = $pdo->prepare($sql);
+
+                $stmt->execute([':nom' => $nom, ':description' => $description, ':quantite' => $quantite, ':prix' => $prix, ':image' => $image, ':categorie_id' => $categorie_id]);
+
+                $recId = $pdo->lastInsertId();
+                $sqlAssocie = 'INSERT INTO associe (produit_id, tag_id) VALUES (:recId, :tag)';
+                
+                $stmtAssocie = $pdo->prepare($sqlAssocie);
+                $stmtAssocie->execute([':recId' => $recId, ':tag' => $tag]);
+
+                $message = "Produit ajouté avec succès !";
+            }
+            header('Location: produitsback.php');
         } catch (PDOException $e) {
             $message = "Erreur lors de l'ajout : " . $e->getMessage();
         }
@@ -64,6 +88,32 @@ if (isset($_POST['confirmer'])) {
     };
 };
 
+
+
+
+if (isset($_GET['id'])) {
+    $id = $_GET['id'];
+
+    $stmtAssoc = $pdo->prepare('DELETE FROM associe WHERE produit_id = :id');
+    $stmtAssoc->execute(['id' => $id]);
+
+    $sql1 = 'DELETE FROM produits WHERE id = :id';
+    $stmt1 = $pdo->prepare($sql1);
+    $stmt1->execute(['id' => $id]);
+    header('Location: produitsback.php');
+    exit;
+}
+
+if (isset($_GET['modifie_id'])) {
+    $id = $_GET['modifie_id'];
+    $sql2 = 'SELECT p.id, p.nom, p.description, p.quantite, p.prix, p.image, p.categorie_id, a.tag_id
+         FROM produits p
+         LEFT JOIN associe a ON a.produit_id = p.id
+         WHERE p.id = :id';
+    $stmt2 = $pdo->prepare($sql2);
+    $stmt2->execute([':id' => $id]);
+    $produit_modif = $stmt2->fetch(PDO::FETCH_ASSOC);
+}
 
 ?>
 
@@ -77,7 +127,7 @@ if (isset($_POST['confirmer'])) {
 <body class="bg-light">
 
     <?php foreach ($produits as $produit): ?>
-        <!-- <?= htmlspecialchars($tagNom['id']) ?> -->
+        <!-- <h3><?= htmlspecialchars($produit['nom']) ?></h3> -->
         <!-- <img src="<?= htmlspecialchars($produit['image']) ?>" alt="logo" width="100"> -->
     <?php endforeach; ?>
     <!-- <br> -->
@@ -106,10 +156,73 @@ if (isset($_POST['confirmer'])) {
 
 <main class="container py-4">
     <div id="message" class="alert alert-success d-none" role="status"></div>
+
+
+
+
+        <div class="col-12">
+            <form class="card form-produit" method="post" action="produitsback.php">
+                <div class="card-header"><h2 class="h5 mb-0">Ajouter un produit</h2></div>
+                <div class="card-body p-4">
+                    <?php if ($message): ?>
+                        <div class="alert alert-danger"><?= htmlspecialchars($message) ?></div>
+                    <?php endif; ?>
+
+                    <div class="row g-3">
+                        <input type="hidden" name="id_visee" value="<?= htmlspecialchars($produit_modif['id']) ?? '' ?>">
+                        <div class="col-md-6">
+                            <label class="form-label" for="nom">Nom du produit</label>
+                            <input type="text" class="form-control" id="nom" name="nom" value="<?= htmlspecialchars($produit_modif['nom']) ?>" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="description">Description</label>
+                            <input type="text" class="form-control" id="description" name="description" value="<?= htmlspecialchars($produit_modif['description']) ?>" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="quantite">Quantité</label>
+                            <input type="number" class="form-control" id="quantite" name="quantite" value="<?= htmlspecialchars($produit_modif['quantite']) ?>" min="0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="prix">Prix unitaire</label>
+                            <input type="number" class="form-control" id="prix" name="prix" value="<?= htmlspecialchars($produit_modif['prix']) ?>" min="0" step="0.01" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="image">URL image</label>
+                            <input type="text" class="form-control" id="image" name="image" value="<?= htmlspecialchars($produit_modif['image']) ?>" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="categorie_id">Catégorie</label>
+                            <select class="form-select" id="categorie_id" name="categorie_id" required>
+                                <?php foreach ($categoriesNom as $categorieNom): ?>
+                                    <option value="<?= htmlspecialchars($categorieNom['id']) ?>"><?= htmlspecialchars($categorieNom['nom']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="tag">Tag</label>
+                            <select class="form-select" id="tag" name="tag">
+                                <option value="">Aucun tag</option>
+                                <?php foreach ($tagsNom as $tagNom): ?>
+                                    <option value="<?= htmlspecialchars($tagNom['id']) ?>"><?= htmlspecialchars($tagNom['nom']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <button type="reset" class="btn btn-outline-secondary">Annuler</button>
+                        <button type="submit" name="confirmer" class="btn btn-success">Confirmer</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h1 class="h3 mb-0">Produits</h1>
-        <a class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ajoutProduit">+ Ajouter un produit</a>
     </div>
+
     <div class="card">
         <div class="card-body">
             <input type="search" class="form-control mb-3" data-recherche="" placeholder="Rechercher un produit par nom…" aria-label="Rechercher">
@@ -125,8 +238,8 @@ if (isset($_POST['confirmer'])) {
                                 <td class="text-nowrap"><?= htmlspecialchars($produit['prix']) ?></td>
                                 <td><span class="badge text-bg-success"><?= htmlspecialchars($produit['quantite']) ?> en stock</span></td>
                                 <td class="text-nowrap">
-                                    <a class="btn btn-sm btn-outline-primary" href="produit-form.html?id=1">Modifier</a>
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-supprimer="Ordinateur portable">Supprimer</button>
+                                    <a class="btn btn-sm btn-outline-primary" href="produitsback.php?modifie_id=<?= $produit['id'] ?>">Modifier</a>
+                                    <a type="button" href="produitsback.php?id=<?= $produit['id'] ?>" class="btn btn-sm btn-outline-danger" data-supprimer="Ordinateur portable">Supprimer</a>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -152,89 +265,6 @@ if (isset($_POST['confirmer'])) {
         </div>
     </div>
 </div>
-
-
-
-
-
-
-
-
-
-<div class="modal fade" id="ajoutProduit" tabindex="-1" aria-labelledby="nouvellePlanteModal"
-        aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="nouveauParticipantModal">Ajouter une activité</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body d-flex flex-column align-middle ">
-                    <form name="formDAjout" method="post" action="">
-
-                        <div>
-                            <?php if ($message): ?>
-                                <p><strong><?= htmlspecialchars($message) ?></strong></p>
-                            <?php endif; ?>
-                            <label for="name">Nom du produit</label>
-                            <input type="text" name="nom" class="form-control" id="nom" required>
-                            <span id="err-nom"></span>
-                        </div>
-                        <div>
-                            <label for="sc-name">Description du produit</label>
-                            <input type="text" name="description" class="form-control" id="scname" required>
-                            <span id="err-scname"></span>
-                        </div>
-                        <div>
-                            <label for="categorie">Quantité</label>
-                            <input type="text" name="quantite" class="form-control" id="categorie" required>
-                            <span id="err-categorie"></span>
-                        </div>
-                        <div>
-                            <label for="exposition">Prix unitaire</label>
-                            <input type="text" name="prix" class="form-control" id="exposition" required>
-                            <span id="err-exposition"></span>
-                        </div>
-                        <div>
-                            <label for="watering">URL image</label>
-                            <input type="text" name="image" class="form-control" id="watering" required>
-                            <span id="err-watering"></span>
-                        </div>
-                        <div>
-                            <label for="quantite">Catégorie</label>
-                            <select class="form-select" name="categorie_id" id="categorieSelect">
-                                <?php foreach ($categoriesNom as $categorieNom): ?>
-                                <option value="<?= htmlspecialchars($categorieNom['id']) ?>"><?= htmlspecialchars($categorieNom['nom']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <span id="err-quantite"></span>
-                        </div>
-                        <div>
-                            <label for="prix-unitaire">Le Prix unitaire</label>
-                            <select class="form-select" name="tag" id="tagSelect">
-                                <?php foreach ($tagsNom as $tagNom): ?>
-                                <option value="<?= htmlspecialchars($tagNom['id']) ?>"><?= htmlspecialchars($tagNom['nom']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <span id="err-prix"></span>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                            <button type="submit" name="confirmer" class="btn btn-success" id="confirmer-participant">Confirmer</button>
-                        </div>
-
-                    </form>
-
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-
-
-
-
 
 
 

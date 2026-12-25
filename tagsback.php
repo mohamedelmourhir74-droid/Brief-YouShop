@@ -3,16 +3,11 @@ require_once __DIR__ . '/database.php';
 
 $stmt = $pdo->query(
     'SELECT t.nom AS tag,
+    t.id,
     COUNT(a.produit_id) AS total_produits
     FROM tags t
     LEFT JOIN associe a ON a.tag_id = t.id
     GROUP BY t.id, t.nom'
-
-    // 'SELECT t.nom AS tag,
-    //         COUNT(a.produit_id) AS total_produits
-    //  FROM tags t
-    //  LEFT JOIN associe a ON a.tag_id = t.id
-    //  GROUP BY t.id, t.nom'
 );
 $tags = $stmt->fetchAll();
 
@@ -20,13 +15,24 @@ $tags = $stmt->fetchAll();
 $message = '';
 if (isset($_POST['enregistrer'])) {
     $nom = trim($_POST['nom']);
-
+    $id  = $_POST['id_visee'] ?? '';
     if (!empty($nom)) {
         try {
-            $sql = 'INSERT INTO tags (nom) VALUES (:nom)';
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([':nom' => $nom]);
-            $message = "Tag ajouté avec succès !";
+
+            if ($id !== '') {
+                $stmt = $pdo->prepare('UPDATE tags SET nom = :nom WHERE id = :id');
+                $stmt->execute([':nom' => $nom, ':id' => $id]);
+            }
+
+            if ($id == '') {
+                $sql = 'INSERT INTO tags (nom) VALUES (:nom)';
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute([':nom' => $nom]);
+                $message = "Tag ajouté avec succès !";
+            }
+
+            header('Location: tagsback.php');
+            
         } catch (PDOException $e) {
             $message = "Erreur lors de l'ajout : " . $e->getMessage();
         }
@@ -34,7 +40,34 @@ if (isset($_POST['enregistrer'])) {
     }  else {
         $message = "Veuillez remplir tous les champs.";
     }
+
 };
+
+
+
+
+if (isset($_GET['delete_id'])) {
+    $id = $_GET['delete_id'];
+    $sql1 = 'DELETE FROM tags WHERE id = :id';
+    $stmt1 = $pdo->prepare($sql1);
+    $stmt1->execute(['id' => $id]);
+    header('Location: tagsback.php');
+    exit;
+}
+    
+
+
+
+
+if (isset($_GET['modifie_id'])) {
+    $id = $_GET['modifie_id'];
+    $sql2 = 'SELECT nom, id FROM tags WHERE id = :id';
+    $stmt2 = $pdo->prepare($sql2);
+    $stmt2->execute([':id' => $id]);
+    $tag_nom = $stmt2->fetch(PDO::FETCH_ASSOC);
+}
+
+
 
 ?>
 <!DOCTYPE html>
@@ -85,7 +118,8 @@ if (isset($_POST['enregistrer'])) {
                         <?php if ($message): ?>
                             <p><strong><?= htmlspecialchars($message) ?></strong></p>
                         <?php endif; ?>
-                        <input type="text" class="form-control" name="nom" maxlength="225" required="">
+                        <input type="hidden" name="id_visee" value="<?= htmlspecialchars($tag_nom['id']) ?>">
+                        <input type="text" class="form-control" name="nom" maxlength="225" value="<?= htmlspecialchars($tag_nom['nom'] ?? '') ?>" required="">
                         <div class="invalid-feedback">Le nom est obligatoire.</div>
                     </div>
                     <button type="submit" name="enregistrer" class="btn btn-primary">Enregistrer</button>
@@ -100,9 +134,7 @@ if (isset($_POST['enregistrer'])) {
                         <thead class="table-light"><tr><th>Nom</th><th>Produits</th><th>Actions</th></tr></thead>
                         <tbody>
                             <?php foreach ($tags as $tag): ?>
-                            <tr><td><span class="badge text-bg-info"><?= htmlspecialchars($tag['tag']); ?></span></td><td><?= htmlspecialchars($tag['total_produits']); ?></td><td class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary" data-modifier="" data-id="1" data-nom="Nouveau" data-description="">Modifier</button> <button type="button" class="btn btn-sm btn-outline-danger" data-supprimer="Nouveau">Supprimer</button></td></tr>
-                            <!-- <tr><td><span class="badge text-bg-info">Promotion</span></td><td>1</td><td class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary" data-modifier="" data-id="2" data-nom="Promotion" data-description="">Modifier</button> <button type="button" class="btn btn-sm btn-outline-danger" data-supprimer="Promotion">Supprimer</button></td></tr>
-                            <tr><td><span class="badge text-bg-info">Populaire</span></td><td>1</td><td class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary" data-modifier="" data-id="3" data-nom="Populaire" data-description="">Modifier</button> <button type="button" class="btn btn-sm btn-outline-danger" data-supprimer="Populaire">Supprimer</button></td></tr> -->
+                            <tr><td><span class="badge text-bg-info"><?= htmlspecialchars($tag['tag']); ?></span></td><td><?= htmlspecialchars($tag['total_produits']); ?></td><td class="text-nowrap"><a type="button" class="btn btn-sm btn-outline-primary" href="tagsback.php?modifie_id=<?= $tag['id'] ?>" data-nom="Nouveau" data-description="">Modifier</a> <a type="button" href="tagsback.php?delete_id=<?= $tag['id'] ?>" class="btn btn-sm btn-outline-danger" data-supprimer="Nouveau">Supprimer</a></td></tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -121,12 +153,58 @@ if (isset($_POST['enregistrer'])) {
             </div>
             <div class="modal-body">Voulez-vous vraiment supprimer « <strong id="nom-element"></strong> » ?</div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <a href="tagsback.php" class="btn btn-outline-secondary">Annuler</a>
                 <button type="button" class="btn btn-danger" id="btn-confirmer" data-bs-dismiss="modal">Supprimer</button>
             </div>
         </div>
     </div>
 </div>
+
+
+
+
+
+
+
+
+
+
+<!-- <div class="modal fade" id="modificationModal" tabindex="-1" aria-labelledby="modificationModal" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modificationModal">Modifier un tag</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column align-middle">
+                    <form name="modificationform">
+
+                        <input type="hidden" name="id">
+
+                        <div>
+                            <label for="categorie">Nom du tag</label>
+                            <input type="text" name="nom" value="<?= htmlspecialchars($tag_nom['nom']) ?>" class="form-control" id="nom" required>
+                            <span id="err-categoriemodif"></span>
+                        </div>
+                
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                            <button type="submit" name="confirmer" class="btn btn-success" id="confirmer-participant">Confirmer</button>
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+        </div>
+</div> -->
+
+
+
+
+
+
+
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="app.js"></script>
