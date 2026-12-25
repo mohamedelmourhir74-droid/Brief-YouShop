@@ -115,6 +115,7 @@ if (isset($_GET['modifie_id'])) {
     $produit_modif = $stmt2->fetch(PDO::FETCH_ASSOC);
 }
 
+
 ?>
 
 <!DOCTYPE html>
@@ -126,16 +127,6 @@ if (isset($_GET['modifie_id'])) {
 </head>
 <body class="bg-light">
 
-    <?php foreach ($produits as $produit): ?>
-        <!-- <h3><?= htmlspecialchars($produit['nom']) ?></h3> -->
-        <!-- <img src="<?= htmlspecialchars($produit['image']) ?>" alt="logo" width="100"> -->
-    <?php endforeach; ?>
-    <!-- <br> -->
-    <?php foreach ($categoriesNom as $categorieNom): ?>
-        <!-- <?= htmlspecialchars($categorieNom['id']) ?> -->
-        <!-- <img src="<?= htmlspecialchars($produit['image']) ?>" alt="logo" width="200"> -->
-    <?php endforeach; ?>
-    
 <nav class="navbar navbar-expand-md navbar-dark bg-dark">
     <div class="container">
         <a class="navbar-brand fw-bold" href="index.html">ShopManager</a>

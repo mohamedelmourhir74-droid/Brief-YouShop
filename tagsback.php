@@ -78,10 +78,6 @@ if (isset($_GET['modifie_id'])) {
 </head>
 <body class="bg-light">
 
-<?php foreach ($tags as $tag): ?>
-    <!-- <h3><?= htmlspecialchars($tag['tag']); ?></h3> -->
-<?php endforeach; ?>
-
 <nav class="navbar navbar-expand-md navbar-dark bg-dark">
     <div class="container">
         <a class="navbar-brand fw-bold" href="index.html">ShopManager</a>
